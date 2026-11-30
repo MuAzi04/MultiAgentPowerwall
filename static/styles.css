@@ -1,0 +1,391 @@
+/* ---------- Material 3 dark tokens ---------- */
+:root {
+    color-scheme: dark;
+
+    --md-surface:                 #141218;
+    --md-surface-container-low:   #1d1b20;
+    --md-surface-container:       #211f26;
+    --md-surface-container-high:  #2b2930;
+    --md-on-surface:              #e6e0e9;
+    --md-on-surface-variant:      #cac4d0;
+    --md-outline-variant:         #49454f;
+    --md-primary:                 #d0bcff;
+    --md-error:                   #f2b8b5;
+    --md-ok:                      #a8dab5;
+
+    --font-sans: Roboto, "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-mono: "Roboto Mono", ui-monospace, Menlo, Consolas, monospace;
+
+    --radius-m: 0.75rem;
+    --radius-l: 1.25rem;
+    --radius-full: 999px;
+    --elev-1: 0 1px 2px rgb(0 0 0 / .3), 0 1px 3px 1px rgb(0 0 0 / .15);
+}
+
+/* Everything is sized in rem; rem tracks viewport width so the layout
+   scales from a laptop up to a wall-sized display. */
+html {
+    font-size: clamp(16px, 1.05vw, 56px);
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--md-surface);
+    color: var(--md-on-surface);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Top app bar ---------- */
+.appbar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    height: 4.5rem;
+    padding: 0 2rem;
+    background: var(--md-surface-container);
+    box-shadow: var(--elev-1);
+}
+
+.appbar__title {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    white-space: nowrap;
+}
+
+.agents {
+    display: flex;
+    flex: 1;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow: hidden;
+}
+
+/* Agent chip */
+.chip {
+    --agent: var(--md-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    height: 2.25rem;
+    padding: 0 1rem 0 0.75rem;
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--radius-m);
+    color: var(--md-on-surface-variant);
+    font-size: 1rem;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background-color .2s, border-color .2s, color .2s;
+}
+
+.chip::before {
+    content: "";
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+    background: var(--agent);
+}
+
+.chip.is-active {
+    color: var(--md-on-surface);
+    border-color: var(--agent);
+    background: color-mix(in srgb, var(--agent) 16%, transparent);
+}
+
+.chip.is-active::before {
+    animation: pulse 1.2s ease-in-out infinite;
+}
+
+/* Connection status */
+.status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 1rem;
+    color: var(--md-on-surface-variant);
+    white-space: nowrap;
+}
+
+.status__dot {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+    background: var(--md-on-surface-variant);
+}
+
+.status[data-state="connected"]    .status__dot { background: var(--md-ok); }
+.status[data-state="disconnected"] .status__dot { background: var(--md-error); }
+.status[data-state="connecting"]   .status__dot { animation: pulse 1.2s ease-in-out infinite; }
+
+/* ---------- Stream ---------- */
+.log {
+    max-width: 120rem;
+    margin: 0 auto;
+    padding: 6.5rem 2rem 4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.empty {
+    margin: 30vh 0 0;
+    text-align: center;
+    font-size: 1.5rem;
+    color: var(--md-on-surface-variant);
+}
+
+/* One row per event: agent name column + content card */
+.row {
+    --agent: var(--md-primary);
+    display: grid;
+    grid-template-columns: 11rem 1fr;
+    column-gap: 1.5rem;
+    align-items: start;
+}
+
+.row.is-continued { margin-top: 0; }
+.row:not(.is-continued) { margin-top: 1.25rem; }
+
+.row__agent {
+    padding-top: 0.9rem;
+    text-align: right;
+    font-size: 1.1rem;
+    font-weight: 500;
+    color: var(--agent);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.row.is-continued .row__agent { visibility: hidden; }
+
+.card {
+    padding: 0.8rem 1.25rem;
+    border-radius: var(--radius-l);
+    border-left: 0.3rem solid var(--agent);
+    background: var(--md-surface-container-low);
+    font-family: var(--font-mono);
+    font-size: 1.1rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* Streaming message: raised, tinted with the agent colour, blinking caret */
+.row.is-streaming .card {
+    background: color-mix(in srgb, var(--agent) 10%, var(--md-surface-container-high));
+    box-shadow: var(--elev-1);
+}
+
+.row.is-streaming .card::after {
+    content: "";
+    display: inline-block;
+    width: 0.55em;
+    height: 1.1em;
+    margin-left: 0.15em;
+    vertical-align: text-bottom;
+    background: var(--agent);
+    animation: blink 1s steps(1) infinite;
+}
+
+/* Discrete one-line events (tool calls, system notes) are quieter */
+.row--event .card {
+    padding: 0.45rem 1.25rem;
+    background: transparent;
+    border-left-color: var(--md-outline-variant);
+    color: var(--md-on-surface-variant);
+}
+
+.row--error .card {
+    border-left-color: var(--md-error);
+    color: var(--md-error);
+}
+
+/* ---------- Motion ---------- */
+@keyframes pulse {
+    0%, 100% { opacity: 1;  transform: scale(1); }
+    50%      { opacity: .4; transform: scale(.7); }
+}
+
+@keyframes blink {
+    50% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chip.is-active::before,
+    .status[data-state="connecting"] .status__dot,
+    .row.is-streaming .card::after { animation: none; }
+}
+
+/* ---------- Scrollbar ---------- */
+html { scrollbar-width: thin; scrollbar-color: var(--md-outline-variant) transparent; }
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 700px) {
+    .appbar { gap: 1rem; padding: 0 1rem; }
+    .agents { display: none; }
+    .log { padding-inline: 1rem; }
+    .row { grid-template-columns: 1fr; }
+    .row__agent { padding: 0 0 0.25rem; text-align: left; }
+}
+
+/* =====================================================================
+   View modes + window grid
+   ===================================================================== */
+body[data-mode="stream"]  .grid,
+body[data-mode="stream"]  .gridpick { display: none; }
+body[data-mode="windows"] .log      { display: none; }
+body[data-mode="windows"]           { overflow: hidden; }
+
+/* Segmented button */
+.seg {
+    display: inline-flex;
+    height: 2.5rem;
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--radius-full);
+    overflow: hidden;
+}
+.seg__btn {
+    padding: 0 1.4rem;
+    border: 0;
+    background: transparent;
+    color: var(--md-on-surface-variant);
+    font: 500 1rem var(--font-sans);
+    cursor: pointer;
+    transition: background-color .2s, color .2s;
+}
+.seg__btn + .seg__btn { border-left: 1px solid var(--md-outline-variant); }
+.seg__btn[aria-pressed="true"] { background: #4a4458; color: #e8def8; }
+.seg__btn:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
+
+/* Grid size + scale pickers */
+.gridpick,
+.scalepick {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--md-on-surface-variant);
+    font-size: 1rem;
+}
+.gridpick select,
+.scalepick select {
+    height: 2.5rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--radius-m);
+    background: var(--md-surface-container-high);
+    color: var(--md-on-surface);
+    font: 500 1rem var(--font-sans);
+}
+
+/* The grid fills everything under the app bar */
+.grid {
+    position: fixed;
+    inset: 4.5rem 0 0 0;
+    display: grid;
+    gap: 1rem;
+    padding: 1rem;
+}
+
+.slot {
+    border: 2px dashed var(--md-outline-variant);
+    border-radius: var(--radius-l);
+    transition: border-color .15s, background-color .15s;
+}
+.slot.is-target {
+    border-color: var(--md-primary);
+    background: color-mix(in srgb, var(--md-primary) 10%, transparent);
+}
+
+/* Agent window */
+.pane {
+    --agent: var(--md-primary);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border-radius: var(--radius-l);
+    background: var(--md-surface-container-low);
+    box-shadow: var(--elev-1);
+    overflow: hidden;
+}
+.pane.is-dragging {
+    position: relative;
+    z-index: 5;
+    opacity: .92;
+    box-shadow: 0 8px 24px rgb(0 0 0 / .5);
+}
+
+.pane__head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.7rem 1rem;
+    background: color-mix(in srgb, var(--agent) 14%, var(--md-surface-container-high));
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+.pane.is-dragging .pane__head { cursor: grabbing; }
+
+.pane__grip { width: 1.1rem; height: 1.1rem; fill: var(--md-on-surface-variant); flex: none; }
+.pane__name {
+    flex: 1;
+    font-size: 1.2rem;
+    font-weight: 500;
+    color: var(--agent);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.pane__dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--agent); }
+.pane.is-active .pane__dot { animation: pulse 1.2s ease-in-out infinite; }
+
+.pane__body {
+    flex: 1;
+    min-height: 0;
+    padding: 0.75rem;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--md-outline-variant) transparent;
+}
+.pane__body > .card { margin-bottom: 0.5rem; background: var(--md-surface-container); }
+
+/* Cards inside windows use the same states as stream rows */
+.card.is-streaming {
+    background: color-mix(in srgb, var(--agent) 10%, var(--md-surface-container-high));
+}
+.card.is-streaming::after {
+    content: "";
+    display: inline-block;
+    width: 0.55em;
+    height: 1.1em;
+    margin-left: 0.15em;
+    vertical-align: text-bottom;
+    background: var(--agent);
+    animation: blink 1s steps(1) infinite;
+}
+.card--event {
+    padding: 0.45rem 1.25rem;
+    background: transparent !important;
+    border-left-color: var(--md-outline-variant);
+    color: var(--md-on-surface-variant);
+}
+.card--error { border-left-color: var(--md-error); color: var(--md-error); }
+
+@media (prefers-reduced-motion: reduce) {
+    .pane.is-active .pane__dot,
+    .card.is-streaming::after { animation: none; }
+}
+@media (max-width: 700px) { .gridpick span, .scalepick span { display: none; } }

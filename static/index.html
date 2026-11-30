@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>Agent event stream</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body data-mode="stream">
+<header class="appbar">
+    <h1 class="appbar__title">Agent activity</h1>
+
+    <div class="seg" role="group" aria-label="View mode">
+        <button id="mode-stream" class="seg__btn" type="button" aria-pressed="true">Stream</button>
+        <button id="mode-windows" class="seg__btn" type="button" aria-pressed="false">Windows</button>
+    </div>
+
+    <label class="gridpick">
+        <span>Grid</span>
+        <select id="grid-size" aria-label="Grid size (columns × rows)">
+            <option value="2x1">2 × 1</option>
+            <option value="2x2">2 × 2</option>
+            <option value="3x2" selected>3 × 2</option>
+            <option value="4x2">4 × 2</option>
+            <option value="4x3">4 × 3</option>
+        </select>
+    </label>
+
+    <label class="scalepick">
+        <span>Scale</span>
+        <select id="ui-scale" aria-label="Interface scale">
+            <option value="auto">Auto</option>
+            <option value="0.6">60%</option>
+            <option value="0.75">75%</option>
+            <option value="0.9">90%</option>
+            <option value="1">100%</option>
+            <option value="1.25">125%</option>
+            <option value="1.5">150%</option>
+            <option value="2">200%</option>
+        </select>
+    </label>
+
+    <ul id="agents" class="agents" aria-label="Agents seen so far"></ul>
+
+    <div id="status" class="status" data-state="connecting" role="status">
+        <span class="status__dot"></span>
+        <span id="status-text">Connecting…</span>
+    </div>
+</header>
+
+<main id="log" class="log" aria-live="polite">
+    <p id="empty" class="empty">Waiting for the first event</p>
+</main>
+
+<section id="grid" class="grid" aria-label="Agent windows"></section>
+
+<script src="app.js"></script>
+</body>
+</html>

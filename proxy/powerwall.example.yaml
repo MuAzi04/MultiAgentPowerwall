@@ -1,0 +1,57 @@
+# powerwallproxy config. Copy to powerwall.yaml and run:
+#   python -m powerwallproxy serve --source proxy --config powerwall.yaml
+# Everything is optional. Without a config file you get the three upstreams below,
+# with OpenRouter as default (key from the OPENROUTER_API_KEY environment variable).
+
+upstreams:
+  # Built in; listed here so you can change them. Add as many as you like.
+  openrouter:
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY      # or api_key: sk-or-v1-...  (don't commit that)
+    inject_usage: false                  # OpenRouter always sends usage + cost
+    headers:
+      X-OpenRouter-Title: powerwallproxy
+  vllm:
+    base_url: http://localhost:8000/v1   # vllm serve <model> --port 8000
+    api_key_env: VLLM_API_KEY            # only if vLLM was started with --api-key
+  llamacpp:
+    base_url: http://localhost:8080/v1   # llama-server -m model.gguf --port 8080 --jinja
+  # gpu-box:
+  #   base_url: http://10.0.0.5:8000/v1
+
+# Requests go here unless the model name says otherwise ("vllm/qwen3-32b" -> upstream vllm, model qwen3-32b).
+# Note: OpenRouter's own "openrouter/..." models then need the prefix twice: openrouter/openrouter/auto
+default_upstream: openrouter
+
+# Short names the agent software can use as model.
+model_aliases:
+  # smart: openrouter/anthropic/claude-sonnet-4.5
+  # fast: vllm/qwen3-32b
+
+# Per-agent overrides by agent id (glob), first match wins. Useful when the agent
+# software can't be changed: give agents names/roles, pin them to models.
+agents:
+  # - match: "orchestrator*"
+  #   role: orchestrator
+  #   name: Orchestrator
+  #   model: smart
+  # - match: "coder-*"
+  #   model: vllm/qwen3-coder
+
+# Tool names (glob, case-insensitive) that count as agent communication / spawning.
+# Shown in a different style on the display, and used to draw links between agents.
+# Leaving this out keeps the defaults (see powerwallproxy/proxy/config.py).
+# tool_kinds:
+#   spawn: ["spawn*", "delegate*", "create_agent*"]
+#   communication: ["send_message*", "transfer_to_*", "handoff*"]
+
+# The proxy holds the upstream keys. If it's reachable on the uni network, set an
+# access key so not everyone on the network can spend your credits. Clients then
+# use it as their API key (or as the last part of a pw:<agent>:<role>:<key> key).
+access_keys: []
+
+redact: true                 # hide API keys / tokens from the display (it's a public screen)
+redact_patterns: []          # extra regexes to hide, e.g. ["\\bmatr(?:ikel)?nr\\.?\\s*\\d+"]
+fetch_remote_images: true    # download http(s) images found in context so the display can show them
+agent_idle_remove_s: 120     # remove agents from the display after N seconds without requests (0 = never).
+                             # Agent software can also end one right away: POST /proxy/agents/<id>/done

@@ -135,7 +135,9 @@ async fn main() {
         .fallback_service(ServeDir::new("static"))
         .with_state(tx);
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await.unwrap();
-    println!("open http://localhost:3000");
+    // BIND_ADDR lets Docker listen on 0.0.0.0; locally we stay on loopback.
+    let bind = std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:3000".to_string());
+    let listener = tokio::net::TcpListener::bind(&bind).await.unwrap();
+    println!("listening on {bind}, open http://localhost:3000");
     axum::serve(listener, app).await.unwrap();
 }

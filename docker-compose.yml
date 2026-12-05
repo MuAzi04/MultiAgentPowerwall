@@ -1,0 +1,25 @@
+# docker compose up --build
+#   display:  http://localhost:3000      (Rust UI)
+#   backend:  http://localhost:8765      (debug viewer, ws://localhost:8765/ws)
+#
+# The backend runs the dummy simulator by default. Other modes, e.g.:
+#   BACKEND_ARGS="serve --host 0.0.0.0 --scenario cycle --teams 2" docker compose up
+#   BACKEND_ARGS="serve --host 0.0.0.0 --source proxy" OPENROUTER_API_KEY=sk-or-... docker compose up
+services:
+  backend:
+    build: ./proxy
+    command: ${BACKEND_ARGS:-serve --host 0.0.0.0}
+    environment:
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+    ports:
+      - "8765:8765"
+    restart: unless-stopped
+
+  display:
+    build: .
+    command: ["ws://backend:8765/ws"]
+    ports:
+      - "${DISPLAY_PORT:-3000}:3000"   # DISPLAY_PORT=3001 docker compose up  if 3000 is taken
+    depends_on:
+      - backend
+    restart: unless-stopped

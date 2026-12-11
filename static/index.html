@@ -14,6 +14,7 @@
     <div class="seg" role="group" aria-label="View mode">
         <button id="mode-stream" class="seg__btn" type="button" aria-pressed="true">Stream</button>
         <button id="mode-windows" class="seg__btn" type="button" aria-pressed="false">Windows</button>
+        <button id="mode-graph" class="seg__btn" type="button" aria-pressed="false">Graph</button>
     </div>
 
     <label class="gridpick">
@@ -41,7 +42,7 @@
         </select>
     </label>
 
-    <ul id="agents" class="agents" aria-label="Agents seen so far"></ul>
+    <ul id="agents" class="agents" aria-label="Agents (click to hide or show, Alt-click to show only one)"></ul>
 
     <div id="status" class="status" data-state="connecting" role="status">
         <span class="status__dot"></span>
@@ -49,11 +50,54 @@
     </div>
 </header>
 
-<main id="log" class="log" aria-live="polite">
+<nav class="filterbar" aria-label="Filters">
+    <span class="filterbar__label">Show</span>
+    <div id="kinds" class="kinds" role="group" aria-label="Content types"></div>
+    <input id="search" class="search" type="search" placeholder="Search…" aria-label="Search text">
+    <button id="reset-filters" class="textbtn" type="button">Reset filters</button>
+    <button id="follow" class="textbtn follow" type="button" aria-pressed="true">Following</button>
+</nav>
+
+<main id="log" class="log" aria-live="off">
     <p id="empty" class="empty">Waiting for the first event</p>
 </main>
 
+<button id="jump" class="jump" type="button" hidden>↓ Latest</button>
+
 <section id="grid" class="grid" aria-label="Agent windows"></section>
+
+<section id="graph" class="graph" aria-label="Agents and how they relate">
+    <div class="graph__canvas">
+        <svg id="graph-svg" class="graph__svg" preserveAspectRatio="xMidYMin meet" role="img"
+             aria-label="Agent graph: boxes are agents, arrows are agents starting or messaging each other">
+            <defs>
+                <marker id="arrow-spawn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M0,0 L10,5 L0,10 z" fill="#ffb1c8"/>
+                </marker>
+                <marker id="arrow-message" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M0,0 L10,5 L0,10 z" fill="#9ecaff"/>
+                </marker>
+                <marker id="arrow-handoff" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M0,0 L10,5 L0,10 z" fill="#ffd08a"/>
+                </marker>
+            </defs>
+            <g id="graph-edges"></g>
+            <g id="graph-nodes"></g>
+            <g id="graph-flows"></g>
+        </svg>
+        <p id="graph-empty" class="empty">No agents yet</p>
+    </div>
+    <aside class="graph__side">
+        <h2 class="graph__title">Between agents</h2>
+        <ul class="legend">
+            <li><span class="legend__line legend__line--spawn"></span>started</li>
+            <li><span class="legend__line legend__line--message"></span>message</li>
+            <li><span class="legend__line legend__line--handoff"></span>hand-off</li>
+        </ul>
+        <ol id="graph-feed" class="feed"></ol>
+        <p class="graph__hint">Click an agent to see only its activity in Stream.</p>
+    </aside>
+</section>
 
 <script src="app.js"></script>
 </body>

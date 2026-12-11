@@ -1,121 +1,119 @@
-//! Connects to the upstream event stream and shows it live in a browser.
+//! Shows the backend's agent event stream live in a browser.
 //!
 //!     cargo run -- [ws://localhost:8765/ws]
 //! then open http://localhost:3000
 //!
+//! Every browser tab gets its own connection to the backend and receives its
+//! events unchanged (see proxy/docs/EVENTS.md): first `hello` and a catch-up of
+//! the current world, then live events. All rendering happens in static/app.js.
+//! Images referenced by events are fetched through /blobs/{sha256}.
+//!
 //! Static files (index.html, styles.css, app.js) are served from ./static,
 //! so run this from the project root.
 
-mod communication;
-
-use std::time::Duration;
+use std::sync::Arc;
 
 use axum::{
-    extract::{
-        ws::{Message as WsMessage, WebSocket, WebSocketUpgrade},
-        State,
-    },
-    response::Response,
-    routing::get,
     Router,
+    extract::{
+        Path, State,
+        ws::{Message as WsMessage, WebSocket, WebSocketUpgrade},
+    },
+    http::{StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::get,
 };
-use communication::{AnyEvent, Envelope, Event};
 use futures_util::StreamExt;
-use serde::Serialize;
-use tokio::sync::broadcast::{self, error::RecvError};
 use tokio_tungstenite::{
     connect_async_with_config,
-    tungstenite::{protocol::WebSocketConfig, Message},
+    tungstenite::{Message, protocol::WebSocketConfig},
 };
 use tower_http::services::ServeDir;
 
-/// What gets sent to the browser.
-#[derive(Serialize)]
-struct Out {
-    delta: bool, // true = append to the current streaming text, false = new line
-    text: String,
-    /// Which agent produced this; the browser uses it to colour and group.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    agent: Option<String>,
+#[derive(Clone)]
+struct AppState {
+    /// Backend event stream, e.g. ws://localhost:8765/ws
+    upstream: Arc<str>,
+    /// Backend HTTP base for blobs, e.g. http://localhost:8765
+    http_base: Arc<str>,
+    http: reqwest::Client,
 }
 
-fn handle_event(raw: &str, tx: &broadcast::Sender<String>) {
-    let env: Envelope = match serde_json::from_str(raw) {
-        Ok(e) => e,
+/// ws://host:port/ws -> http://host:port
+fn http_base(ws_url: &str) -> String {
+    let (scheme, rest) = match ws_url.split_once("://") {
+        Some(("wss", rest)) => ("https", rest),
+        Some((_, rest)) => ("http", rest),
+        None => ("http", ws_url),
+    };
+    let host = rest.split('/').next().unwrap_or(rest);
+    format!("{scheme}://{host}")
+}
+
+async fn ws_handler(ws: WebSocketUpgrade, State(st): State<AppState>) -> Response {
+    ws.on_upgrade(move |socket| relay(socket, st.upstream))
+}
+
+/// Pipes backend events to one browser until either side goes away.
+/// The browser reconnects on close and gets a fresh catch-up.
+async fn relay(mut browser: WebSocket, url: Arc<str>) {
+    let config = WebSocketConfig::default().max_message_size(Some(16 * 1024 * 1024));
+    let mut upstream = match connect_async_with_config(&*url, Some(config), false).await {
+        Ok((ws, _resp)) => ws,
         Err(e) => {
-            eprintln!("[bad event: {e}]");
+            eprintln!("[backend unreachable at {url}: {e}]");
+            let _ = browser.send(WsMessage::Close(None)).await;
             return;
         }
     };
 
-    let agent = env.agent_id.clone().filter(|a| !a.is_empty());
-
-    let out = if let AnyEvent::Known(Event::BlockDelta { text }) = &env.event {
-        Out { delta: true, text: text.clone(), agent }
-    }  else {
-        let replay = if env.replay { 'R' } else { ' ' };
-        Out {
-            delta: false,
-            text: format!(
-                "[{:>6}] {} {:<16} {}",
-                env.seq,
-                replay,
-                env.event.type_name(),
-                env.event.detail()
-            ),
-            agent,
-        }
-    };
-
-    // Err just means no browser is connected right now.
-    let _ = tx.send(serde_json::to_string(&out).unwrap());
-}
-
-async fn run_upstream(url: String, tx: broadcast::Sender<String>) {
-    let config = WebSocketConfig::default().max_message_size(Some(16 * 1024 * 1024));
-    let mut backoff = Duration::from_millis(500);
-
-    loop {
-        match connect_async_with_config(&url, Some(config), false).await {
-            Ok((mut ws, _resp)) => {
-                backoff = Duration::from_millis(500);
-                while let Some(msg) = ws.next().await {
-                    match msg {
-                        Ok(Message::Text(t)) => handle_event(t.as_str(), &tx),
-                        Ok(Message::Close(_)) | Err(_) => break,
-                        Ok(_) => {} // ping/pong handled by the library
-                    }
-                }
-            }
-            Err(e) => eprintln!("[connect failed: {e}]"),
-        }
-
-        tokio::time::sleep(backoff).await;
-        backoff = (backoff * 2).min(Duration::from_secs(10));
-    }
-}
-
-async fn ws_handler(ws: WebSocketUpgrade, State(tx): State<broadcast::Sender<String>>) -> Response {
-    ws.on_upgrade(move |socket| browser_session(socket, tx.subscribe()))
-}
-
-async fn browser_session(mut socket: WebSocket, mut rx: broadcast::Receiver<String>) {
     loop {
         tokio::select! {
-            msg = rx.recv() => match msg {
-                Ok(text) => {
-                    if socket.send(WsMessage::Text(text.into())).await.is_err() {
+            msg = upstream.next() => match msg {
+                Some(Ok(Message::Text(t))) => {
+                    if browser.send(WsMessage::Text(t.as_str().into())).await.is_err() {
                         break;
                     }
                 }
-                Err(RecvError::Lagged(_)) => continue, // slow browser; skip ahead
-                Err(RecvError::Closed) => break,
+                Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
+                Some(Ok(_)) => {} // ping/pong handled by the library
             },
-            incoming = socket.recv() => match incoming {
+            incoming = browser.recv() => match incoming {
                 Some(Ok(WsMessage::Close(_))) | Some(Err(_)) | None => break,
                 _ => {}
             },
         }
+    }
+    let _ = upstream.close(None).await;
+    let _ = browser.send(WsMessage::Close(None)).await;
+}
+
+/// Images and files referenced by events live on the backend; pass them through.
+async fn blob(Path(sha): Path<String>, State(st): State<AppState>) -> Response {
+    if sha.len() != 64 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let resp = match st.http.get(format!("{}/blobs/{sha}", st.http_base)).send().await {
+        Ok(r) if r.status().is_success() => r,
+        Ok(_) => return StatusCode::NOT_FOUND.into_response(),
+        Err(_) => return StatusCode::BAD_GATEWAY.into_response(),
+    };
+    let mime = resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream")
+        .to_string();
+    match resp.bytes().await {
+        Ok(bytes) => (
+            [
+                (header::CONTENT_TYPE, mime),
+                (header::CACHE_CONTROL, "public, max-age=31536000, immutable".to_string()),
+            ],
+            bytes,
+        )
+            .into_response(),
+        Err(_) => StatusCode::BAD_GATEWAY.into_response(),
     }
 }
 
@@ -124,16 +122,20 @@ async fn main() {
     let url = std::env::args()
         .nth(1)
         .unwrap_or_else(|| "ws://localhost:8765/ws".to_string());
+    let state = AppState {
+        http_base: http_base(&url).into(),
+        upstream: url.into(),
+        http: reqwest::Client::new(),
+    };
+    println!("backend: {}", state.upstream);
 
-    let (tx, _) = broadcast::channel::<String>(1024);
-    tokio::spawn(run_upstream(url, tx.clone()));
-
-    // /ws is the live stream; everything else (/, /styles.css, /app.js)
-    // is served from the ./static directory.
+    // /ws is the live stream, /blobs/* are images; everything else
+    // (/, /styles.css, /app.js) is served from the ./static directory.
     let app = Router::new()
         .route("/ws", get(ws_handler))
+        .route("/blobs/{sha}", get(blob))
         .fallback_service(ServeDir::new("static"))
-        .with_state(tx);
+        .with_state(state);
 
     // BIND_ADDR lets Docker listen on 0.0.0.0; locally we stay on loopback.
     let bind = std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:3000".to_string());
